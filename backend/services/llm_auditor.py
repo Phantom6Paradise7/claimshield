@@ -5,13 +5,6 @@ import httpx
 from ollama import Client
 from schemas import AuditEnrichmentSchema, ExtractedBillSchema
 
-LLM_PROVIDER = os.getenv("LLM_PROVIDER", "auto").strip().lower()
-OLLAMA_HOST = os.getenv("OLLAMA_HOST", "http://localhost:11434")
-OLLAMA_MODEL = os.getenv("OLLAMA_MODEL", "llama3.2:3b")
-OLLAMA_TIMEOUT = float(os.getenv("OLLAMA_TIMEOUT", "45"))
-
-GROQ_API_KEY = os.getenv("GROQ_API_KEY", "").strip()
-GROQ_MODEL = os.getenv("GROQ_MODEL", "openai/gpt-oss-20b")
 GROQ_URL = "https://api.groq.com/openai/v1/chat/completions"
 
 DEFAULT_JARGON = [
@@ -30,25 +23,39 @@ DEFAULT_JARGON = [
 ]
 
 
+def _get_groq_model() -> str:
+    return os.getenv("GROQ_MODEL", "openai/gpt-oss-20b").strip() or "openai/gpt-oss-20b"
+
+
+def _get_ollama_model() -> str:
+    return os.getenv("OLLAMA_MODEL", "llama3.2:3b").strip() or "llama3.2:3b"
+
+
 def _use_groq() -> bool:
-    if LLM_PROVIDER == "groq":
-        return bool(GROQ_API_KEY)
-    if LLM_PROVIDER == "ollama":
+    provider = os.getenv("LLM_PROVIDER", "auto").strip().lower()
+    api_key = os.getenv("GROQ_API_KEY", "").strip()
+    if provider == "groq":
+        return bool(api_key)
+    if provider == "ollama":
         return False
-    return bool(GROQ_API_KEY)
+    return bool(api_key)
 
 
 def _get_ollama_client() -> Client:
-    return Client(host=OLLAMA_HOST, timeout=OLLAMA_TIMEOUT)
+    host = os.getenv("OLLAMA_HOST", "http://localhost:11434")
+    timeout = float(os.getenv("OLLAMA_TIMEOUT", "45"))
+    return Client(host=host, timeout=timeout)
 
 
-def _call_groq_json(prompt: str, max_tokens: int = 2048) -> str:
+def _call_groq_json(prompt: str, max_tokens: int = 4096) -> str:
+    api_key = os.getenv("GROQ_API_KEY", "").strip()
+    model = _get_groq_model()
     headers = {
-        "Authorization": f"Bearer {GROQ_API_KEY}",
+        "Authorization": f"Bearer {api_key}",
         "Content-Type": "application/json",
     }
     payload = {
-        "model": GROQ_MODEL,
+        "model": model,
         "messages": [
             {
                 "role": "system",
@@ -58,12 +65,20 @@ def _call_groq_json(prompt: str, max_tokens: int = 2048) -> str:
         ],
         "response_format": {"type": "json_object"},
         "temperature": 0.1,
-        "max_tokens": max_tokens,
+        "max_completion_tokens": max_tokens,
     }
+    if "gpt-oss" in model:
+        payload["reasoning_effort"] = "low"
+
     with httpx.Client(timeout=30.0) as client:
         resp = client.post(GROQ_URL, headers=headers, json=payload)
-        resp.raise_for_status()
-        return resp.json()["choices"][0]["message"]["content"]
+        if resp.status_code >= 400:
+            raise RuntimeError(f"Groq HTTP {resp.status_code}: {resp.text[:400]}")
+        content = resp.json()["choices"][0]["message"].get("content") or ""
+        content = content.strip()
+        if content.startswith("```"):
+            content = content.strip("`").removeprefix("json").strip()
+        return content
 
 
 def extract_bill_with_llm(raw_text: str, tables: list[dict]) -> dict:
@@ -99,13 +114,15 @@ RAW TEXT:
 
     t0 = time.perf_counter()
     if _use_groq():
-        print(f"[ClaimShield LLM] Extracting PDF via Groq ({GROQ_MODEL})...", flush=True)
-        raw_json = _call_groq_json(prompt, max_tokens=2500)
+        model = _get_groq_model()
+        print(f"[ClaimShield LLM] Extracting PDF via Groq ({model})...", flush=True)
+        raw_json = _call_groq_json(prompt, max_tokens=4096)
     else:
-        print(f"[ClaimShield LLM] Extracting PDF via Ollama ({OLLAMA_MODEL})...", flush=True)
+        model = _get_ollama_model()
+        print(f"[ClaimShield LLM] Extracting PDF via Ollama ({model})...", flush=True)
         client = _get_ollama_client()
         response = client.chat(
-            model=OLLAMA_MODEL,
+            model=model,
             messages=[{"role": "user", "content": prompt}],
             format=ExtractedBillSchema.model_json_schema(),
             options={
@@ -209,14 +226,16 @@ Provide exactly 3 items in medical_jargon and one entry per flag in flag_explana
     t0 = time.perf_counter()
     try:
         if _use_groq():
-            print(f"[ClaimShield LLM] Starting Groq enrichment ({GROQ_MODEL})...", flush=True)
-            raw_json = _call_groq_json(prompt, max_tokens=2048)
-            model_tag = f"groq:{GROQ_MODEL}"
+            model = _get_groq_model()
+            print(f"[ClaimShield LLM] Starting Groq enrichment ({model})...", flush=True)
+            raw_json = _call_groq_json(prompt, max_tokens=4096)
+            model_tag = f"groq:{model}"
         else:
-            print(f"[ClaimShield LLM] Starting Ollama enrichment ({OLLAMA_MODEL})...", flush=True)
+            model = _get_ollama_model()
+            print(f"[ClaimShield LLM] Starting Ollama enrichment ({model})...", flush=True)
             client = _get_ollama_client()
             response = client.chat(
-                model=OLLAMA_MODEL,
+                model=model,
                 messages=[{"role": "user", "content": prompt}],
                 format=AuditEnrichmentSchema.model_json_schema(),
                 options={
@@ -227,7 +246,7 @@ Provide exactly 3 items in medical_jargon and one entry per flag in flag_explana
                 },
             )
             raw_json = response.message.content
-            model_tag = f"ollama:{OLLAMA_MODEL}"
+            model_tag = f"ollama:{model}"
 
         result = AuditEnrichmentSchema.model_validate_json(raw_json).model_dump()
 
@@ -249,7 +268,3 @@ Provide exactly 3 items in medical_jargon and one entry per flag in flag_explana
             flush=True,
         )
         return _fallback_enrichment(hospital_name, summary, flags_with_clauses)
-
-
-
-
