@@ -1,0 +1,74 @@
+[
+  {
+    "keyword": "gloves",
+    "aliases": ["disposable gloves", "examination gloves", "surgical gloves", "masks", "face mask"],
+    "irdai_list": "List I",
+    "covered_by_consumables_rider": true,
+    "disputable_with_hospital": false,
+    "reason": "IRDAI List I optional consumable: non-payable under standard policies unless a Consumables Cover Rider is active."
+  },
+  {
+    "keyword": "thermometer",
+    "aliases": ["digital thermometer"],
+    "irdai_list": "List I",
+    "covered_by_consumables_rider": true,
+    "disputable_with_hospital": false,
+    "reason": "IRDAI List I optional consumable: non-payable under standard policies unless a Consumables Cover Rider is active."
+  },
+  {
+    "keyword": "ppe kit",
+    "aliases": ["ppe", "disposable apron", "shoe cover", "head cap"],
+    "irdai_list": "List I",
+    "covered_by_consumables_rider": true,
+    "disputable_with_hospital": false,
+    "reason": "IRDAI List I protective consumable: payable only when a Consumables Cover Rider is enabled."
+  },
+  {
+    "keyword": "syringe",
+    "aliases": ["disposable syringe", "iv cannula", "infusion set", "urobag", "oxygen mask"],
+    "irdai_list": "List I",
+    "covered_by_consumables_rider": true,
+    "disputable_with_hospital": false,
+    "reason": "IRDAI List I medical disposable: non-payable unless covered by a Consumables Cover Rider."
+  },
+  {
+    "keyword": "attendant food",
+    "aliases": ["mineral water", "visitor charges", "guest meal", "diet charges", "toiletries", "diaper", "tissue paper"],
+    "irdai_list": "List I",
+    "covered_by_consumables_rider": false,
+    "disputable_with_hospital": false,
+    "reason": "IRDAI List I personal comfort item: excluded from health insurance reimbursement even with a consumables rider."
+  },
+  {
+    "keyword": "admission kit",
+    "aliases": ["patient gown", "bed sheet", "linen", "housekeeping", "biomedical waste", "bmw charges"],
+    "irdai_list": "List II",
+    "covered_by_consumables_rider": false,
+    "disputable_with_hospital": true,
+    "reason": "IRDAI List II item subsumed into room charges: hospitals cannot bill this separately on top of room rent."
+  },
+  {
+    "keyword": "sterillium",
+    "aliases": ["alcohol swab", "sanitizer", "hand rub", "betadine", "spirit", "disinfectant"],
+    "irdai_list": "List II",
+    "covered_by_consumables_rider": false,
+    "disputable_with_hospital": true,
+    "reason": "IRDAI List II/III hospital overhead subsumed into room/procedure charges: cannot be billed separately."
+  },
+  {
+    "keyword": "gauze",
+    "aliases": ["cotton", "bandage", "micropore", "crepe bandage", "surgical tape", "dressing pad"],
+    "irdai_list": "List III",
+    "covered_by_consumables_rider": false,
+    "disputable_with_hospital": true,
+    "reason": "IRDAI List III item subsumed into procedure/OT charges: hospitals must bundle this into the procedure cost."
+  },
+  {
+    "keyword": "registration",
+    "aliases": ["file charges", "admission fee", "documentation fee", "medical record", "discharge summary fee", "mrd charges", "service charge", "tpa processing"],
+    "irdai_list": "List IV",
+    "covered_by_consumables_rider": false,
+    "disputable_with_hospital": true,
+    "reason": "IRDAI List IV administrative overhead subsumed into cost of treatment: disputable as an improper separate charge."
+  }
+]

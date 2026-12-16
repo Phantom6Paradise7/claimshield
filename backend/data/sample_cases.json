@@ -1,0 +1,66 @@
+[
+  {
+    "id": "sample_appendectomy",
+    "title": "Laparoscopic Appendectomy (Room Rent Cap Breach)",
+    "hospital_name": "Metro Multi-Speciality Hospital, New Delhi",
+    "billed_total": 90000,
+    "policy": {
+      "insurer_name": "Star Health",
+      "policy_name": "Comprehensive Health Plan",
+      "sum_insured": 500000,
+      "room_rent_cap": 5000,
+      "copay_percent": 0,
+      "has_consumables_rider": false,
+      "clauses": [
+        "Clause 3.1 (Room Rent Limit): Room rent is capped at Rs. 5,000 per day (1% of Sum Insured). Occupying a higher room category triggers proportionate deduction across surgeon, doctor consultation, and OT charges.",
+        "Clause 4.2 (IRDAI List I Consumables): Optional consumables such as gloves, masks, and PPE kits are non-payable without a Consumables Cover Rider.",
+        "Clause 4.5 (IRDAI Lists II, III & IV Overheads): Admission kits, gauze, cotton, bandages, registration charges, and file fees are subsumed into room and procedure costs and cannot be billed separately.",
+        "Clause 5.1 (Billing Accuracy & Duplicates): Only mathematically verified, non-duplicate itemized charges are admissible for settlement."
+      ]
+    },
+    "line_items": [
+      { "date": "2026-11-12", "description": "Deluxe Private Room Charges", "category": "room", "quantity": 3, "unit_price": 8000, "total_price": 24000 },
+      { "date": "2026-11-12", "description": "Laparoscopic Appendectomy Surgeon Fee", "category": "surgeon", "quantity": 1, "unit_price": 32000, "total_price": 32000 },
+      { "date": "2026-11-12", "description": "Operation Theatre & Anaesthesia Charges", "category": "ot", "quantity": 1, "unit_price": 16000, "total_price": 16000 },
+      { "date": "2026-11-13", "description": "Specialist Doctor Consultation", "category": "doctor", "quantity": 3, "unit_price": 1200, "total_price": 3600 },
+      { "date": "2026-11-13", "description": "IV Antibiotics & Post-Op Medication", "category": "pharmacy", "quantity": 2, "unit_price": 2000, "total_price": 5500 },
+      { "date": "2026-11-12", "description": "Complete Blood Count & Ultrasound Abdomen", "category": "diagnostics", "quantity": 1, "unit_price": 1400, "total_price": 1400 },
+      { "date": "2026-11-12", "description": "Complete Blood Count & Ultrasound Abdomen", "category": "diagnostics", "quantity": 1, "unit_price": 1400, "total_price": 1400 },
+      { "date": "2026-11-13", "description": "Post-Op Pathology & Biopsy Test", "category": "diagnostics", "quantity": 1, "unit_price": 2800, "total_price": 2800 },
+      { "date": "2026-11-12", "description": "Gloves & Disposable Masks Pack", "category": "consumables", "quantity": 1, "unit_price": 1000, "total_price": 1000 },
+      { "date": "2026-11-12", "description": "Admission Kit & Patient Gown", "category": "consumables", "quantity": 1, "unit_price": 800, "total_price": 800 },
+      { "date": "2026-11-12", "description": "Sterile Gauze, Cotton & Bandages", "category": "consumables", "quantity": 1, "unit_price": 700, "total_price": 700 },
+      { "date": "2026-11-12", "description": "Hospital Registration & File Charges", "category": "admin", "quantity": 1, "unit_price": 800, "total_price": 800 }
+    ]
+  },
+  {
+    "id": "sample_dengue",
+    "title": "Dengue Fever Hospitalization (Consumables Rider Active)",
+    "hospital_name": "Max Super Speciality Hospital, Patparganj",
+    "billed_total": 34500,
+    "policy": {
+      "insurer_name": "HDFC ERGO",
+      "policy_name": "Optima Secure Plan",
+      "sum_insured": 1000000,
+      "room_rent_cap": 6000,
+      "copay_percent": 10,
+      "has_consumables_rider": true,
+      "clauses": [
+        "Clause 2.1 (Room Rent Limit): Room rent covered up to Rs. 6,000 per day. No proportionate deduction applies when billed daily room rent is within the cap.",
+        "Clause 3.4 (Consumables Add-on Rider): IRDAI List I optional consumables (gloves, masks, thermometers, PPE kits) are payable under this rider. Personal comfort items like attendant food remain excluded.",
+        "Clause 4.1 (Co-payment): A mandatory 10% co-payment applies on the final admissible claim amount.",
+        "Clause 4.5 (Bundled Overheads): IRDAI List II, III, and IV items such as Sterillium, alcohol swabs, and documentation fees cannot be billed separately by the hospital."
+      ]
+    },
+    "line_items": [
+      { "date": "2026-11-20", "description": "Semi-Private Ward Room Charges", "category": "room", "quantity": 3, "unit_price": 4500, "total_price": 13500 },
+      { "date": "2026-11-20", "description": "Physician Daily Consultation", "category": "doctor", "quantity": 3, "unit_price": 1500, "total_price": 4500 },
+      { "date": "2026-11-20", "description": "NS1 Antigen & Daily Platelet Monitoring", "category": "diagnostics", "quantity": 3, "unit_price": 1200, "total_price": 3600 },
+      { "date": "2026-11-21", "description": "IV Fluids, Paracetamol & Electrolytes", "category": "pharmacy", "quantity": 1, "unit_price": 8900, "total_price": 8900 },
+      { "date": "2026-11-20", "description": "Digital Thermometer", "category": "consumables", "quantity": 1, "unit_price": 600, "total_price": 600 },
+      { "date": "2026-11-20", "description": "Sterillium & Alcohol Swabs", "category": "consumables", "quantity": 2, "unit_price": 450, "total_price": 900 },
+      { "date": "2026-11-21", "description": "Attendant Food & Mineral Water", "category": "consumables", "quantity": 1, "unit_price": 1500, "total_price": 1500 },
+      { "date": "2026-11-22", "description": "Medical Record & Discharge Summary Fee", "category": "admin", "quantity": 1, "unit_price": 1000, "total_price": 1000 }
+    ]
+  }
+]
