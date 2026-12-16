@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+﻿import { useEffect, useMemo, useState } from "react";
 import {
   analyzeSample,
   analyzeUpload,
@@ -655,7 +655,7 @@ export default function App() {
                 <div>
                   <h2 className="section-title">Plain-English Medical &amp; Policy Decoder</h2>
                   <p className="section-subtitle">
-                    Key billing and insurance terms explained by local Ollama.
+                    Key billing and insurance terms explained by AI (Groq / local Ollama).
                   </p>
                 </div>
                 <div className="jargon-list">
@@ -815,3 +815,5 @@ function FragmentRow({ flag, isOpen, onToggle }) {
     </>
   );
 }
+
+
