@@ -27,7 +27,7 @@ class JargonItem(BaseModel):
 
 class FlagExplanation(BaseModel):
     description: str
-    cited_clause: str
+    cited_clause: str = ""
     action_tip: str
 
 
@@ -40,3 +40,4 @@ class AuditEnrichmentSchema(BaseModel):
 
 class StatusUpdateRequest(BaseModel):
     status: Literal["Draft", "Disputed", "Resolved"]
+
