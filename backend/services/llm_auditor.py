@@ -1,12 +1,18 @@
 import json
 import os
 import time
+import httpx
 from ollama import Client
 from schemas import AuditEnrichmentSchema, ExtractedBillSchema
 
+LLM_PROVIDER = os.getenv("LLM_PROVIDER", "auto").strip().lower()
 OLLAMA_HOST = os.getenv("OLLAMA_HOST", "http://localhost:11434")
 OLLAMA_MODEL = os.getenv("OLLAMA_MODEL", "llama3.2:3b")
 OLLAMA_TIMEOUT = float(os.getenv("OLLAMA_TIMEOUT", "45"))
+
+GROQ_API_KEY = os.getenv("GROQ_API_KEY", "").strip()
+GROQ_MODEL = os.getenv("GROQ_MODEL", "llama-3.1-8b-instant")
+GROQ_URL = "https://api.groq.com/openai/v1/chat/completions"
 
 DEFAULT_JARGON = [
     {
@@ -24,20 +30,65 @@ DEFAULT_JARGON = [
 ]
 
 
-def _get_client() -> Client:
+def _use_groq() -> bool:
+    if LLM_PROVIDER == "groq":
+        return bool(GROQ_API_KEY)
+    if LLM_PROVIDER == "ollama":
+        return False
+    return bool(GROQ_API_KEY)
+
+
+def _get_ollama_client() -> Client:
     return Client(host=OLLAMA_HOST, timeout=OLLAMA_TIMEOUT)
 
 
+def _call_groq_json(prompt: str, max_tokens: int = 800) -> str:
+    headers = {
+        "Authorization": f"Bearer {GROQ_API_KEY}",
+        "Content-Type": "application/json",
+    }
+    payload = {
+        "model": GROQ_MODEL,
+        "messages": [
+            {
+                "role": "system",
+                "content": "You are a precise Indian medical billing auditor. Always respond with valid JSON only.",
+            },
+            {"role": "user", "content": prompt},
+        ],
+        "response_format": {"type": "json_object"},
+        "temperature": 0.1,
+        "max_tokens": max_tokens,
+    }
+    with httpx.Client(timeout=30.0) as client:
+        resp = client.post(GROQ_URL, headers=headers, json=payload)
+        resp.raise_for_status()
+        return resp.json()["choices"][0]["message"]["content"]
+
+
 def extract_bill_with_llm(raw_text: str, tables: list[dict]) -> dict:
-    """Pass 1: Convert raw PDF text/tables into normalized JSON line items via local Ollama."""
-    client = _get_client()
+    """Pass 1: Convert raw PDF text/tables into normalized JSON line items."""
     prompt = f"""
-You are a medical billing parser for Indian hospital invoices.
-Extract the hospital name, grand total (INR), and every billed line item from the data below.
+Extract the hospital name, grand total (INR), and every billed line item from this Indian hospital invoice.
 Map each item category strictly to one of:
 room, surgeon, doctor, ot, procedure, diagnostics, pharmacy, consumables, admin, other.
 Preserve exact billed numbers - do NOT fix arithmetic errors in the bill.
-Return ONLY valid JSON matching the required schema.
+
+Return ONLY valid JSON with this exact structure:
+{{
+  "hospital_name": "string",
+  "billed_total": 0.0,
+  "line_items": [
+    {{
+      "date": "YYYY-MM-DD",
+      "description": "string",
+      "category": "room",
+      "quantity": 1.0,
+      "unit_price": 0.0,
+      "total_price": 0.0
+    }}
+  ]
+}}
 
 EXTRACTED TABLES:
 {json.dumps(tables[:6], ensure_ascii=False)}
@@ -47,25 +98,32 @@ RAW TEXT:
 """.strip()
 
     t0 = time.perf_counter()
-    print(f"[ClaimShield LLM] Extracting PDF via Ollama ({OLLAMA_MODEL})...", flush=True)
-    response = client.chat(
-        model=OLLAMA_MODEL,
-        messages=[{"role": "user", "content": prompt}],
-        format=ExtractedBillSchema.model_json_schema(),
-        options={
-            "temperature": 0.1,
-            "num_ctx": 3072,
-            "num_predict": 900,
-            "repeat_penalty": 1.15,
-        },
-    )
+    if _use_groq():
+        print(f"[ClaimShield LLM] Extracting PDF via Groq ({GROQ_MODEL})...", flush=True)
+        raw_json = _call_groq_json(prompt, max_tokens=1200)
+    else:
+        print(f"[ClaimShield LLM] Extracting PDF via Ollama ({OLLAMA_MODEL})...", flush=True)
+        client = _get_ollama_client()
+        response = client.chat(
+            model=OLLAMA_MODEL,
+            messages=[{"role": "user", "content": prompt}],
+            format=ExtractedBillSchema.model_json_schema(),
+            options={
+                "temperature": 0.1,
+                "num_ctx": 3072,
+                "num_predict": 900,
+                "repeat_penalty": 1.15,
+            },
+        )
+        raw_json = response.message.content
+
     print(f"[ClaimShield LLM] PDF extraction finished in {time.perf_counter() - t0:.1f}s", flush=True)
-    parsed = ExtractedBillSchema.model_validate_json(response.message.content)
+    parsed = ExtractedBillSchema.model_validate_json(raw_json)
     return parsed.model_dump()
 
 
 def _fallback_enrichment(hospital_name: str, summary: dict, flags: list[dict]) -> dict:
-    """Deterministic fallback used if Ollama times out or is unreachable."""
+    """Deterministic fallback used if LLM provider times out or is unreachable."""
     disputable = [f for f in flags if f.get("disputable_with_hospital")]
     bullet_lines = "\n".join(
         f"- {f['description']} (Rs. {f['amount']:,.2f}): {f['reason']}"
@@ -113,7 +171,7 @@ def generate_ai_enrichment(
     summary: dict,
     flags_with_clauses: list[dict],
 ) -> dict:
-    """Pass 2: Generate concise explanations, jargon glossary, and dispute email via local Ollama."""
+    """Pass 2: Generate concise explanations, jargon glossary, and dispute email."""
     compact_flags = [
         {
             "description": f["description"],
@@ -134,31 +192,45 @@ Use ONLY these exact verified facts - do not swap or invent rupee amounts:
 - Estimated insurer payout: Rs. {summary['estimated_insurer_payout']:,.0f}
 - Flags: {json.dumps(compact_flags)}
 
-Return valid JSON matching the schema:
-1. executive_summary: 2 short sentences telling the patient they can dispute Rs. {summary['disputable_with_hospital']:,.0f} with the hospital and face Rs. {summary['estimated_out_of_pocket']:,.0f} in out-of-pocket policy deductions.
-2. medical_jargon: Exactly 3 items explaining key medical or insurance terms from this bill in 1 simple sentence each (never return an empty list).
-3. flag_explanations: For each flag description above, write one concise 12-word action_tip for the patient.
-4. dispute_email: A polite, firm email (under 130 words) to the hospital billing desk requesting removal of the disputable items totaling Rs. {summary['disputable_with_hospital']:,.0f}, using [Patient Name] and [Policy Number].
+Return ONLY valid JSON with this exact structure:
+{{
+  "executive_summary": "2 short sentences telling the patient they can dispute Rs. {summary['disputable_with_hospital']:,.0f} with the hospital and face Rs. {summary['estimated_out_of_pocket']:,.0f} in out-of-pocket policy deductions.",
+  "medical_jargon": [
+    {{"term": "string", "plain_english": "1 simple sentence"}}
+  ],
+  "flag_explanations": [
+    {{"description": "exact flag description", "action_tip": "concise 12-word tip for the patient"}}
+  ],
+  "dispute_email": "Polite, firm email under 130 words addressed to hospital billing desk requesting removal of disputable items totaling Rs. {summary['disputable_with_hospital']:,.0f}, using [Patient Name] and [Policy Number]."
+}}
+Provide exactly 3 items in medical_jargon and one entry per flag in flag_explanations.
 """.strip()
 
     t0 = time.perf_counter()
-    print(f"[ClaimShield LLM] Starting Ollama enrichment ({OLLAMA_MODEL})...", flush=True)
     try:
-        client = _get_client()
-        response = client.chat(
-            model=OLLAMA_MODEL,
-            messages=[{"role": "user", "content": prompt}],
-            format=AuditEnrichmentSchema.model_json_schema(),
-            options={
-                "temperature": 0.1,
-                "num_ctx": 2048,
-                "num_predict": 700,
-                "repeat_penalty": 1.15,
-            },
-        )
-        result = AuditEnrichmentSchema.model_validate_json(response.message.content).model_dump()
+        if _use_groq():
+            print(f"[ClaimShield LLM] Starting Groq enrichment ({GROQ_MODEL})...", flush=True)
+            raw_json = _call_groq_json(prompt, max_tokens=800)
+            model_tag = f"groq:{GROQ_MODEL}"
+        else:
+            print(f"[ClaimShield LLM] Starting Ollama enrichment ({OLLAMA_MODEL})...", flush=True)
+            client = _get_ollama_client()
+            response = client.chat(
+                model=OLLAMA_MODEL,
+                messages=[{"role": "user", "content": prompt}],
+                format=AuditEnrichmentSchema.model_json_schema(),
+                options={
+                    "temperature": 0.1,
+                    "num_ctx": 2048,
+                    "num_predict": 700,
+                    "repeat_penalty": 1.15,
+                },
+            )
+            raw_json = response.message.content
+            model_tag = f"ollama:{OLLAMA_MODEL}"
 
-        # Backfill jargon if a small local model returns fewer than 3 terms
+        result = AuditEnrichmentSchema.model_validate_json(raw_json).model_dump()
+
         existing_terms = {j["term"].strip().lower() for j in result.get("medical_jargon", [])}
         jargon = list(result.get("medical_jargon", []))
         for item in DEFAULT_JARGON:
@@ -167,13 +239,13 @@ Return valid JSON matching the schema:
             if item["term"].lower() not in existing_terms:
                 jargon.append(item)
         result["medical_jargon"] = jargon
+        result["ai_model_used"] = model_tag
 
-        result["ai_model_used"] = f"ollama:{OLLAMA_MODEL}"
-        print(f"[ClaimShield LLM] Enrichment finished in {time.perf_counter() - t0:.1f}s", flush=True)
+        print(f"[ClaimShield LLM] Enrichment ({model_tag}) finished in {time.perf_counter() - t0:.1f}s", flush=True)
         return result
     except Exception as exc:
         print(
-            f"[ClaimShield LLM] Ollama failed/timed out after {time.perf_counter() - t0:.1f}s ({exc}) - using fallback.",
+            f"[ClaimShield LLM] LLM call failed after {time.perf_counter() - t0:.1f}s ({exc}) - using fallback.",
             flush=True,
         )
         return _fallback_enrichment(hospital_name, summary, flags_with_clauses)

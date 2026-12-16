@@ -40,14 +40,25 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="ClaimShield API", version="1.0.0", lifespan=lifespan)
 
-frontend_url = os.getenv("FRONTEND_URL", "http://localhost:5173")
+raw_origins = os.getenv("FRONTEND_URL", "http://localhost:5173")
+allowed_origins = [u.strip().rstrip("/") for u in raw_origins.split(",") if u.strip()]
+for local_origin in ("http://localhost:5173", "http://127.0.0.1:5173"):
+    if local_origin not in allowed_origins:
+        allowed_origins.append(local_origin)
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[frontend_url, "http://localhost:5173", "http://127.0.0.1:5173"],
+    allow_origins=allowed_origins,
+    allow_origin_regex=r"https://.*\.vercel\.app",
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+@app.get("/")
+def root():
+    return {"service": "ClaimShield API", "status": "ok", "docs": "/docs"}
 
 
 @app.get("/api/health")
@@ -192,3 +203,4 @@ def patch_audit_status(audit_id: str, payload: StatusUpdateRequest):
     if not updated:
         raise HTTPException(status_code=404, detail="Audit record not found.")
     return updated
+
