@@ -11,7 +11,7 @@ OLLAMA_MODEL = os.getenv("OLLAMA_MODEL", "llama3.2:3b")
 OLLAMA_TIMEOUT = float(os.getenv("OLLAMA_TIMEOUT", "45"))
 
 GROQ_API_KEY = os.getenv("GROQ_API_KEY", "").strip()
-GROQ_MODEL = os.getenv("GROQ_MODEL", "llama-3.1-8b-instant")
+GROQ_MODEL = os.getenv("GROQ_MODEL", "openai/gpt-oss-20b")
 GROQ_URL = "https://api.groq.com/openai/v1/chat/completions"
 
 DEFAULT_JARGON = [
@@ -42,7 +42,7 @@ def _get_ollama_client() -> Client:
     return Client(host=OLLAMA_HOST, timeout=OLLAMA_TIMEOUT)
 
 
-def _call_groq_json(prompt: str, max_tokens: int = 800) -> str:
+def _call_groq_json(prompt: str, max_tokens: int = 2048) -> str:
     headers = {
         "Authorization": f"Bearer {GROQ_API_KEY}",
         "Content-Type": "application/json",
@@ -100,7 +100,7 @@ RAW TEXT:
     t0 = time.perf_counter()
     if _use_groq():
         print(f"[ClaimShield LLM] Extracting PDF via Groq ({GROQ_MODEL})...", flush=True)
-        raw_json = _call_groq_json(prompt, max_tokens=1200)
+        raw_json = _call_groq_json(prompt, max_tokens=2500)
     else:
         print(f"[ClaimShield LLM] Extracting PDF via Ollama ({OLLAMA_MODEL})...", flush=True)
         client = _get_ollama_client()
@@ -210,7 +210,7 @@ Provide exactly 3 items in medical_jargon and one entry per flag in flag_explana
     try:
         if _use_groq():
             print(f"[ClaimShield LLM] Starting Groq enrichment ({GROQ_MODEL})...", flush=True)
-            raw_json = _call_groq_json(prompt, max_tokens=800)
+            raw_json = _call_groq_json(prompt, max_tokens=2048)
             model_tag = f"groq:{GROQ_MODEL}"
         else:
             print(f"[ClaimShield LLM] Starting Ollama enrichment ({OLLAMA_MODEL})...", flush=True)
@@ -249,3 +249,4 @@ Provide exactly 3 items in medical_jargon and one entry per flag in flag_explana
             flush=True,
         )
         return _fallback_enrichment(hospital_name, summary, flags_with_clauses)
+
