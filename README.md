@@ -3,7 +3,7 @@
 **Live App:** [https://claimshield.mansabhatt.in](https://claimshield.mansabhatt.in)  
 **API Docs (Swagger):** [https://claimshield-tkrb.onrender.com/docs](https://claimshield-tkrb.onrender.com/docs)  
 **Developer Portfolio:** [https://www.mansabhatt.in](https://www.mansabhatt.in)  
-**YouTube Walkthrough:** _[Add YouTube URL after recording]_
+**YouTube Walkthrough:** [https://youtu.be/58geNUzXX9o](https://youtu.be/58geNUzXX9o)
 
 ClaimShield is a full-stack, AI-assisted hospital bill auditing platform tailored for Indian health insurance policyholders. It audits itemized hospital invoices against **IRDAI Non-Payable Guidelines (Lists I–IV)** and policy sub-limits before claim submission—separating billing errors and hospital-disputable overheads from policy-driven out-of-pocket deductions, citing exact policy clauses via **BM25 RAG**, and generating formal hospital/TPA dispute letters.
 
@@ -128,7 +128,17 @@ VITE_API_URL=http://localhost:8000
 
 ---
 
-## 6. Deployment Stack
+---
+
+## 6. Future Scope & Improvements
+
+* **Scanned & Handwritten Invoice OCR:** Integrate layout-aware OCR (e.g., PaddleOCR / Tesseract) to audit camera-captured or stamped hospital bills beyond digital PDFs.
+* **Custom User Policy Ingestion:** Allow policyholders to upload their own insurer policy PDFs to dynamically build per-user BM25/hybrid RAG indexes.
+* **Multilingual Support:** Deliver plain-English and regional Indian language summaries and dispute drafts (Hindi, Tamil, Bengali, Marathi) for broader accessibility.
+* **ABDM / TPA Integration:** Connect with India's Ayushman Bharat Digital Mission (ABHA) records and TPA portals for automated pre-claim checks and dispute tracking.
+
+
+## 7. Deployment Stack
 
 * **Frontend:** Vercel (`frontend/` root directory) mapped to **`https://claimshield.mansabhatt.in`**
 * **Backend:** Render Web Service (`backend/` root directory) at `https://claimshield-tkrb.onrender.com`
